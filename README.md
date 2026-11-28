@@ -1,18 +1,25 @@
-# bilibili-download
-超简单 B 站视频下载工具。安装即可使用，无需任何环境配置，无需登录，默认画质 1080P，mp4 格式。
+# Bilibili Download Lite
 
-请在 [Releases](https://github.com/lecepin/bilibili-download/releases) 中进行下载。
-> 国内用户，如果访问速度慢，可以点击下方链接进行下载：
-> - [Mac 下载](https://github.91chi.fun/https://github.com//lecepin/bilibili-download/releases/download/v1.0.1/Bilibili.Download-1.0.1.dmg)
-> - [Win 32/64 下载](https://github.91chi.fun/https://github.com//lecepin/bilibili-download/releases/download/v1.0.1/Bilibili.Download.Setup.1.0.1.exe)
+适合偶尔保存单个 B 站普通视频的 Windows 10／11 x64 便携工具。粘贴链接、分享文案或 BV／av 号，选保存目录和格式，再点「开始下载」。支持指定分 P、视频 MP4 和仅音频 M4A。可用画质取决于访客能访问的媒体流。
 
-![image](https://user-images.githubusercontent.com/11046969/166149972-b9342957-2f5c-4a28-b395-d7c70b41e699.png)
+从 [Releases](https://github.com/fepicture/bilibili-download/releases) 下载 `Bilibili-Download-Lite-win-x64.exe`。该文件是应用本体，下载组件按下面的方式单独准备。
 
-![image](https://user-images.githubusercontent.com/11046969/166150007-c5a2da7e-c7e9-4b6f-853b-5e5efd96f7cc.png)
+## 安装下载组件
 
-![image](https://user-images.githubusercontent.com/11046969/166150024-2451e4d6-caed-4aca-8c8e-67a405e159f1.png)
+1. 从 [yt-dlp 官方 Releases](https://github.com/yt-dlp/yt-dlp/releases/latest) 下载 Windows x64 的 `yt-dlp.exe`，放在应用旁边，或者放进应用旁的 `tools` 文件夹。系统 PATH 已有 `yt-dlp.exe` 时可以直接用它。
+2. MP4 的画面和声音分开提供时，需要 [FFmpeg](https://ffmpeg.org/download.html#build-windows)。将 Windows 版里的 `ffmpeg.exe` 和 `ffprobe.exe` 放在同一个目录。应用会检查自身目录、旁边的 `tools` 文件夹和系统 PATH。仅音频模式直接保存站点提供的 M4A。
+3. 双击应用，填入一个你有权保存的公开普通视频。软件按单个视频工作，支持链接中的 `?p=2` 等分 P 参数。
 
+不登录时，支持的格式随 B 站对访客的访问权限变化。遇到 HTTP 412、限流或地区错误，窗口会保留 yt-dlp 的原始提示。更换同目录的 `yt-dlp.exe` 即可更新解析器。下载失败时，已写入的临时数据留给下载器重试。
 
-![image](https://user-images.githubusercontent.com/11046969/166148487-e8ed3b8c-32ae-498a-babb-2c3d9e1408d9.png)
+## 构建与发布
 
-> 注意：Mac 系统依赖 ffmpeg，如果无法正常使用，请使用如下命令进行 ffmpeg 安装： `brew install ffmpeg`。
+Windows 自带的 .NET Framework 工具链可以用 PowerShell 构建。用桌面版 Windows PowerShell 或 PowerShell 7 在仓库目录运行：
+
+```powershell
+& .\build.ps1 -Version 1.1.0
+```
+
+脚本编译 WinForms 程序、验证链接和进程参数、模拟 MP4/M4A 落盘，并在 `dist` 生成 EXE 和 SHA-256。推送 `v1.2.3` 形式的标签后，[Release workflow](.github/workflows/release.yml) 在 GitHub 的标准 Windows runner 上执行相同步骤并发布文件。
+
+上游是 [lecepin/bilibili-download](https://github.com/lecepin/bilibili-download)。旧 Electron 实现保留在 Git 历史中，原版在 [上游 Releases](https://github.com/lecepin/bilibili-download/releases)。

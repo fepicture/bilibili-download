@@ -1,0 +1,51 @@
+name: Release Windows executable
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build and test
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "Expected a version tag in the form v1.2.3."
+          }
+          ./build.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $assets = @('dist/Bilibili-Download-Lite-win-x64.exe', 'dist/SHA256SUMS.txt')
+          $existing = gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft --jq '.isDraft' 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes --title "Bilibili Download Lite $tag"
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release $tag." }
+          } elseif ($existing -eq 'true') {
+            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not upload assets to draft $tag." }
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false
+            if ($LASTEXITCODE -ne 0) { throw "Could not publish draft $tag." }
+          } else {
+            Write-Host "Release $tag has already been published."
+          }
