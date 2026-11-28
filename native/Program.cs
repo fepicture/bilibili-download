@@ -105,14 +105,14 @@ namespace BilibiliDownload
 
             var dependencies = new LinkLabel
             {
-                Text = "安装下载组件",
+                Text = "使用帮助",
                 TextAlign = ContentAlignment.MiddleLeft,
                 Dock = DockStyle.Fill,
                 LinkColor = Accent,
                 ActiveLinkColor = Ink
             };
             dependencies.LinkClicked += (sender, args) => Open(
-                "https://github.com/fepicture/bilibili-download#安装下载组件");
+                "https://github.com/fepicture/bilibili-download#使用方法");
             openFolder.Dock = DockStyle.Fill;
             openFolder.Click += (sender, args) =>
             {
@@ -161,7 +161,7 @@ namespace BilibiliDownload
                 var uri = VideoLink.Parse(link.Text);
                 string downloader = ToolPaths.Find("yt-dlp.exe");
                 if (downloader == null)
-                    throw new InvalidOperationException("未找到 yt-dlp.exe。请先打开左下角的下载组件说明。");
+                    throw new InvalidOperationException("未找到下载组件。请重新运行安装程序。");
                 if (!Directory.Exists(folder.Text))
                     throw new InvalidOperationException("请选择一个存在的保存目录。");
 
@@ -219,9 +219,9 @@ namespace BilibiliDownload
         private void RefreshToolStatus()
         {
             if (ToolPaths.Find("yt-dlp.exe") == null)
-                SetStatus("请先准备 yt-dlp.exe。", true);
+                SetStatus("缺少下载组件。请重新运行安装程序。", true);
             else if (format.SelectedIndex == 0 && ToolPaths.Find("ffmpeg.exe") == null)
-                SetStatus("未检测到 FFmpeg。分离的音视频需要 FFmpeg 才能合并。");
+                SetStatus("缺少 FFmpeg。重新运行安装程序可恢复音视频合并。");
             else SetStatus("可以开始下载");
         }
 

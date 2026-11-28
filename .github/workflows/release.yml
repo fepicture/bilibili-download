@@ -1,50 +1,91 @@
-name: Release Windows executable
+name: Build and release Windows installer
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - 'v[0-9]*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: setup-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 10
+  ffmpeg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Install the Windows cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-win32
+      - name: Build FFmpeg and ffprobe
+        run: bash installer/build-ffmpeg.sh "$RUNNER_TEMP/ffmpeg-win-x64"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ffmpeg-win-x64
+          path: ${{ runner.temp }}/ffmpeg-win-x64
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Build and test
+  windows:
+    runs-on: windows-2025
+    needs: ffmpeg
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ffmpeg-win-x64
+          path: ${{ runner.temp }}/ffmpeg-win-x64
+      - name: Build application and package offline installer
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') {
-            throw "Expected a version tag in the form v1.2.3."
+          $version = '1.2.0'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') {
+              throw 'Expected a version tag in the form v1.2.3.'
+            }
+            $version = $env:GITHUB_REF_NAME.Substring(1)
           }
-          ./build.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
-
-      - name: Publish GitHub Release
+          ./build.ps1 -Version $version
+          ./installer/package.ps1 -Version $version -FFmpegDirectory (Join-Path $env:RUNNER_TEMP 'ffmpeg-win-x64')
+      - name: Test install, merge, and uninstall
+        shell: pwsh
+        run: ./installer/test-setup.ps1
+      - name: Publish the installer
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = $env:GITHUB_REF_NAME
-          $assets = @('dist/Bilibili-Download-Lite-win-x64.exe', 'dist/SHA256SUMS.txt')
+          $installer = 'dist/Bilibili-Download-Lite-Setup-win-x64.exe'
           $existing = gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft --jq '.isDraft' 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes --title "Bilibili Download Lite $tag"
+            $notes = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+            @(
+              '下载并运行下方的 Windows x64 安装程序。安装包内含 yt-dlp 和 FFmpeg，可离线安装。'
+              ''
+              "第三方许可证与对应源代码见 [项目说明](https://github.com/$env:GITHUB_REPOSITORY/blob/$tag/THIRD-PARTY.md)。"
+            ) | Set-Content -LiteralPath $notes -Encoding utf8
+            gh release create $tag $installer --repo $env:GITHUB_REPOSITORY --verify-tag --latest --title "Bilibili Download Lite $tag" --notes-file $notes
             if ($LASTEXITCODE -ne 0) { throw "Could not create release $tag." }
           } elseif ($existing -eq 'true') {
-            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
-            if ($LASTEXITCODE -ne 0) { throw "Could not upload assets to draft $tag." }
-            gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false
+            gh release upload $tag $installer --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not upload the installer to draft $tag." }
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --latest
             if ($LASTEXITCODE -ne 0) { throw "Could not publish draft $tag." }
           } else {
             Write-Host "Release $tag has already been published."

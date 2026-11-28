@@ -1,6 +1,6 @@
 param(
   [ValidatePattern('^\d+\.\d+\.\d+$')]
-  [string]$Version = '1.1.0'
+  [string]$Version = '1.2.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +33,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Tests did not compile.' }
 if ($LASTEXITCODE -ne 0) { throw 'Download engine tests failed.' }
 
 $file = Get-Item -LiteralPath $exe
-if ($file.Length -ge 1MB) { throw 'The portable executable exceeded 1 MiB.' }
-$sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Value "$sha256  $($file.Name)" -Encoding ascii
+if ($file.Length -ge 1MB) { throw 'The application executable exceeded 1 MiB.' }
 "Built $($file.Name) ($($file.Length) bytes)"
